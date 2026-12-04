@@ -28,6 +28,8 @@ type Siparis = {
   aramaNumarasi: string;
   durum: string;
   test?: boolean;
+  teslimTalebi?: boolean;
+  teslimHatasi?: string;
 };
 
 export default function Home() {
@@ -148,12 +150,12 @@ export default function Home() {
         const snap = await tx.get(ref);
 
         if (!snap.exists()) return;
-        if (snap.data().durum !== "Aktif") return;
+        if (snap.data().durum !== "Aktif" || snap.data().teslimTalebi) return;
 
         tx.update(ref, {
-          durum: "Teslim Edildi",
-          teslimTarihi: serverTimestamp(),
-          teslimEden: user.uid
+          teslimTalebi: true,
+          teslimTalepTarihi: serverTimestamp(),
+          teslimTalepEden: user.uid
         });
       });
     } catch {
@@ -283,7 +285,7 @@ export default function Home() {
               {s.siparisNo}
             </p>
 
-            <div className="grid grid-cols-2 gap-3 mt-5">
+            {s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
               {!s.test && /^\d{11}$/.test(s.siparisNo) ? (
                 <a
                   href={"tel:02123653403," + s.siparisNo}
@@ -302,10 +304,10 @@ export default function Home() {
 
               <button
                 onClick={() => teslimEt(s.id)}
-                disabled={!!islem}
+                disabled={!!islem || !!s.teslimTalebi || !!s.test}
                 className="bg-green-600 rounded-xl py-4 font-bold text-lg disabled:opacity-50"
               >
-                {islem === s.id ? "Bekleyin..." : "TESLIM ET"}
+                {s.teslimTalebi ? "ISLENIYOR..." : islem === s.id ? "Bekleyin..." : "TESLIM ET"}
               </button>
             </div>
           </div>
@@ -314,3 +316,4 @@ export default function Home() {
     </main>
   );
 }
+
