@@ -1,43 +1,19 @@
-import {
-  initializeApp,
-  getApps,
-  getApp,
-} from "firebase/app";
-
-import {
-  getAuth,
-  setPersistence,
-  browserLocalPersistence,
-} from "firebase/auth";
-
+﻿import { initializeApp, getApps, getApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCt9ldSWeYMmUKx-0Frk7FbGuB4jGUOjbs",
-  authDomain: "kuryesystem-a88ad.firebaseapp.com",
-  projectId: "kuryesystem-a88ad",
-  storageBucket: "kuryesystem-a88ad.firebasestorage.app",
-  messagingSenderId: "401001062514",
-  appId: "1:401001062514:web:2df9d72ebdc5b32ef8a2eb",
+  apiKey: "AIzaSyCDAR3U17r54SfkwZrs-ADT-Hvf9HTM0Fo",
+  authDomain: "kuryetrendyol-1a990.firebaseapp.com",
+  projectId: "kuryetrendyol-1a990",
+  storageBucket: "kuryetrendyol-1a990.firebasestorage.app",
+  messagingSenderId: "818027571949",
+  appId: "1:818027571949:web:8fd4df54ffbb5d6f5e7ae4"
 };
 
-export const app =
-  getApps().length > 0
-    ? getApp()
-    : initializeApp(firebaseConfig);
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-if (typeof window !== "undefined") {
-  setPersistence(
-    auth,
-    browserLocalPersistence
-  ).catch((error) => {
-    console.log(
-      "Persistence hatası:",
-      error
-    );
-  });
-}
-
-export const db = getFirestore(app);
+export { app, auth, db };
