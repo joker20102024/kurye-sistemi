@@ -22,6 +22,7 @@ import { auth, db } from "./lib/firebase";
 
 type Siparis = {
   id: string;
+  kaynak: "Trendyol" | "Telefon";
   musteri?: string;
   siparisNo: string;
   siparisKodu: string;
@@ -83,35 +84,52 @@ export default function Home() {
   useEffect(() => {
     if (!user || !yetkili) return;
 
-    const q = query(
-      collection(db, "trendyol_siparisler"),
-      where("durum", "==", "Aktif")
-    );
+    let trendyol: Siparis[] = [];
+    let telefon: Siparis[] = [];
 
-    return onSnapshot(
-      q,
+    function guncelle() {
+      setSiparisler([...trendyol, ...telefon]);
+    }
+
+    const stopTrendyol = onSnapshot(
+      query(collection(db, "trendyol_siparisler"), where("durum", "==", "Aktif")),
       (snapshot) => {
-        const list = snapshot.docs.map((d) => ({
+        trendyol = snapshot.docs.map((d) => ({
           ...d.data(),
-          id: d.id
+          id: d.id,
+          kaynak: "Trendyol"
         })) as Siparis[];
-
-        list.sort((a, b) =>
-          String(b.siparisNo).localeCompare(
-            String(a.siparisNo),
-            undefined,
-            { numeric: true }
-          )
-        );
-
-        setSiparisler(list);
-        setHata("");
+        guncelle();
       },
       () => {
-        setSiparisler([]);
-        setHata("Siparisler alinamadi.");
+        trendyol = [];
+        guncelle();
+        setHata("Trendyol siparisleri alinamadi.");
       }
     );
+
+    const stopTelefon = onSnapshot(
+      query(collection(db, "telefon_siparisler"), where("durum", "==", "Aktif")),
+      (snapshot) => {
+        telefon = snapshot.docs.map((d) => ({
+          ...d.data(),
+          id: d.id,
+          kaynak: "Telefon"
+        })) as Siparis[];
+        guncelle();
+      },
+      () => {
+        telefon = [];
+        guncelle();
+        setHata("Telefon siparisleri alinamadi.");
+      }
+    );
+
+    return () => {
+      stopTrendyol();
+      stopTelefon();
+    };
+
   }, [user, yetkili]);
 
   async function googleGiris() {
@@ -135,7 +153,7 @@ export default function Home() {
     }
   }
 
-  async function teslimEt(id: string) {
+  async function teslimEt(id: string, kaynak: Siparis["kaynak"]) {
     if (!user || !yetkili || islem) return;
 
     if (!window.confirm("Siparis teslim edildi mi?")) return;
@@ -144,13 +162,22 @@ export default function Home() {
     setHata("");
 
     try {
-      const ref = doc(db, "trendyol_siparisler", id);
+      const ref = doc(db, kaynak === "Telefon" ? "telefon_siparisler" : "trendyol_siparisler", id);
 
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
 
         if (!snap.exists()) return;
         if (snap.data().durum !== "Aktif" || snap.data().teslimTalebi) return;
+
+        if (kaynak === "Telefon") {
+          tx.update(ref, {
+            durum: "Teslim Edildi",
+            teslimTarihi: serverTimestamp(),
+            teslimEden: user.uid
+          });
+          return;
+        }
 
         tx.update(ref, {
           teslimTalebi: true,
@@ -184,7 +211,7 @@ export default function Home() {
           <p className="text-xl font-bold mt-2">KURYE SISTEMI</p>
 
           <p className="text-zinc-400 mt-4 mb-8">
-            Trendyol siparis takip ekrani
+            Paket servis takip ekrani
           </p>
 
           {hata && (
@@ -228,7 +255,7 @@ export default function Home() {
             </h1>
 
             <p className="text-sm text-zinc-400">
-              Trendyol Siparisleri
+              Trendyol ve Telefon Siparisleri
             </p>
           </div>
 
@@ -264,7 +291,7 @@ export default function Home() {
 
         {siparisler.map((s) => (
           <div
-            key={s.id}
+            key={s.kaynak + "-" + s.id}
             className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"
           >
             <div className="flex justify-between items-center">
@@ -273,12 +300,12 @@ export default function Home() {
               </span>
 
               <span className="text-zinc-400 text-xs">
-                {s.test ? "TEST" : "TRENDYOL"}
+                {s.test ? "TEST" : s.kaynak === "Telefon" ? "TELEFON" : "TRENDYOL"}
               </span>
             </div>
 
             <h2 className="text-lg font-bold mt-3">
-              {s.musteri || "Trendyol Musterisi"}
+              {s.musteri || "Musteri"}
             </h2>
 
             <p className="text-zinc-500 text-sm mt-1">
@@ -286,9 +313,9 @@ export default function Home() {
             </p>
 
             {s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
-              {!s.test && /^\d{11}$/.test(s.siparisNo) ? (
+              {!s.test && (s.kaynak === "Telefon" ? /^0\d{10}$/.test(s.aramaNumarasi) : /^\d{11}$/.test(s.siparisNo)) ? (
                 <a
-                  href={"tel:02123653403," + s.siparisNo}
+                  href={s.kaynak === "Telefon" ? "tel:" + s.aramaNumarasi : "tel:02123653403," + s.siparisNo}
                   className="bg-blue-600 rounded-xl py-4 text-center font-bold text-lg"
                 >
                   ARA
@@ -303,7 +330,7 @@ export default function Home() {
               )}
 
               <button
-                onClick={() => teslimEt(s.id)}
+                onClick={() => teslimEt(s.id, s.kaynak)}
                 disabled={!!islem || !!s.teslimTalebi || !!s.test}
                 className="bg-green-600 rounded-xl py-4 font-bold text-lg disabled:opacity-50"
               >
@@ -316,4 +343,5 @@ export default function Home() {
     </main>
   );
 }
+
 
