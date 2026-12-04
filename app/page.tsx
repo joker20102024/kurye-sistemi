@@ -24,6 +24,7 @@ type Siparis = {
   id: string;
   kaynak: "Trendyol" | "Telefon";
   musteri?: string;
+  adres?: string;
   siparisNo: string;
   siparisKodu: string;
   aramaNumarasi: string;
@@ -312,7 +313,7 @@ export default function Home() {
               {s.siparisNo}
             </p>
 
-            {s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
+            {s.kaynak === "Telefon" && <div className="mt-4 bg-zinc-800 rounded-xl p-4"><p className="text-orange-500 font-bold mb-2">TESLIMAT ADRESI</p><p className="text-white text-base whitespace-pre-wrap break-words">{s.adres || "Adres bulunamadi"}</p></div>}{s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
               {!s.test && (s.kaynak === "Telefon" ? /^0\d{10}$/.test(s.aramaNumarasi) : /^\d{11}$/.test(s.siparisNo)) ? (
                 <a
                   href={s.kaynak === "Telefon" ? "tel:" + s.aramaNumarasi : "tel:02123653403," + s.siparisNo}
@@ -343,5 +344,6 @@ export default function Home() {
     </main>
   );
 }
+
 
 
