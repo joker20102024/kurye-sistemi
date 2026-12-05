@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import {
@@ -19,10 +19,15 @@ import {
   serverTimestamp
 } from "firebase/firestore";
 import { auth, db } from "./lib/firebase";
+import BarkodOkuyucu from "./BarkodOkuyucu";
 
 type Siparis = {
   id: string;
-  kaynak: "Trendyol" | "Telefon";
+  kaynak: "Trendyol" | "Telefon" | "Yemeksepeti";
+  odeme?: string;
+  tahsilatKurus?: number | null;
+  toplamKurus?: number | null;
+  not?: string;
   musteri?: string;
   adres?: string;
   siparisNo: string;
@@ -86,16 +91,16 @@ export default function Home() {
     if (!user || !yetkili) return;
 
     let trendyol: Siparis[] = [];
-    let telefon: Siparis[] = [];
+    let telefon: Siparis[] = []; let yemeksepeti: Siparis[] = [];
 
     function guncelle() {
-      setSiparisler([...trendyol, ...telefon]);
+      setSiparisler([...trendyol, ...telefon, ...yemeksepeti]);
     }
 
     const stopTrendyol = onSnapshot(
-      query(collection(db, "trendyol_siparisler"), where("durum", "==", "Aktif")),
+      query(collection(db, "trendyol_siparisler"), where("kuryeId", "==", user.uid)),
       (snapshot) => {
-        trendyol = snapshot.docs.map((d) => ({
+        trendyol = snapshot.docs.filter(d => d.data().durum === "Aktif").map((d) => ({
           ...d.data(),
           id: d.id,
           kaynak: "Trendyol"
@@ -109,10 +114,24 @@ export default function Home() {
       }
     );
 
+    const stopYemeksepeti = onSnapshot(
+      query(collection(db, "yemeksepeti_siparisler"), where("kuryeId", "==", user.uid)),
+      snapshot => {
+        yemeksepeti = snapshot.docs.filter(d => d.data().durum === "Aktif").map(d => ({
+          ...d.data(), id: d.id, kaynak: "Yemeksepeti"
+        })) as Siparis[];
+        guncelle();
+      },
+      () => {
+        yemeksepeti = [];
+        guncelle();
+        setHata("Yemeksepeti siparisleri alinamadi.");
+      }
+    );
     const stopTelefon = onSnapshot(
-      query(collection(db, "telefon_siparisler"), where("durum", "==", "Aktif")),
+      query(collection(db, "telefon_siparisler"), where("kuryeId", "==", user.uid)),
       (snapshot) => {
-        telefon = snapshot.docs.map((d) => ({
+        telefon = snapshot.docs.filter(d => d.data().durum === "Aktif").map((d) => ({
           ...d.data(),
           id: d.id,
           kaynak: "Telefon"
@@ -128,7 +147,7 @@ export default function Home() {
 
     return () => {
       stopTrendyol();
-      stopTelefon();
+      stopTelefon(); stopYemeksepeti();
     };
 
   }, [user, yetkili]);
@@ -163,15 +182,15 @@ export default function Home() {
     setHata("");
 
     try {
-      const ref = doc(db, kaynak === "Telefon" ? "telefon_siparisler" : "trendyol_siparisler", id);
+      const ref = doc(db, kaynak === "Telefon" ? "telefon_siparisler" : kaynak === "Yemeksepeti" ? "yemeksepeti_siparisler" : "trendyol_siparisler", id);
 
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
 
-        if (!snap.exists()) return;
+        if (!snap.exists() || snap.data().kuryeId !== user.uid) throw new Error("Paket size ait degil.");
         if (snap.data().durum !== "Aktif" || snap.data().teslimTalebi) return;
 
-        if (kaynak === "Telefon") {
+        if (kaynak !== "Trendyol") {
           tx.update(ref, {
             durum: "Teslim Edildi",
             teslimTarihi: serverTimestamp(),
@@ -256,7 +275,7 @@ export default function Home() {
             </h1>
 
             <p className="text-sm text-zinc-400">
-              Trendyol ve Telefon Siparisleri
+              Paket Servis Takip Sistemi
             </p>
           </div>
 
@@ -269,10 +288,10 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="max-w-lg mx-auto p-4 space-y-4">
+      <section className="max-w-lg mx-auto p-4 space-y-4"><BarkodOkuyucu />
 
         <div className="flex items-center justify-between">
-          <span className="text-zinc-400">Aktif siparisler</span>
+          <span className="text-zinc-400">Uzerimdeki paketler</span>
           <span className="bg-orange-500 text-white font-bold px-4 py-1 rounded-full">
             {siparisler.length}
           </span>
@@ -286,7 +305,7 @@ export default function Home() {
 
         {!hata && siparisler.length === 0 && (
           <div className="text-center bg-zinc-900 rounded-2xl p-10 text-zinc-400">
-            Aktif siparis bulunmuyor.
+            Uzerinizde paket yok. Barkod okutun.
           </div>
         )}
 
@@ -301,7 +320,7 @@ export default function Home() {
               </span>
 
               <span className="text-zinc-400 text-xs">
-                {s.test ? "TEST" : s.kaynak === "Telefon" ? "TELEFON" : "TRENDYOL"}
+                {s.test ? "TEST" : s.kaynak.toLocaleUpperCase("tr-TR")}
               </span>
             </div>
 
@@ -313,10 +332,18 @@ export default function Home() {
               {s.siparisNo}
             </p>
 
-            {s.kaynak === "Telefon" && <div className="mt-4 bg-zinc-800 rounded-xl p-4"><p className="text-orange-500 font-bold mb-2">TESLIMAT ADRESI</p><p className="text-white text-base whitespace-pre-wrap break-words">{s.adres || "Adres bulunamadi"}</p></div>}{s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
-              {!s.test && (s.kaynak === "Telefon" ? /^0\d{10}$/.test(s.aramaNumarasi) : /^\d{11}$/.test(s.siparisNo)) ? (
+            {<div className="mt-4 bg-zinc-800 rounded-xl p-4"><p className="text-orange-500 font-bold mb-2">TESLIMAT ADRESI</p><p className="text-white text-base whitespace-pre-wrap break-words">{s.adres || "Adres bulunamadi"}</p></div>}<div className="mt-4 bg-zinc-800 rounded-xl p-4">
+  <p className="text-orange-500 font-bold mb-2">ODEME BILGISI</p>
+  <p className="text-zinc-300">{s.odeme === "online" ? "Online Odendi" : s.odeme === "cash" ? "Kapida Nakit" : s.odeme === "card" ? "Kapida POS" : s.odeme || "Kontrol Edin"}</p>
+  <p className="text-sm text-zinc-400 mt-3">TAHSIL EDILECEK TUTAR</p>
+  <p className={"text-2xl font-black " + (s.tahsilatKurus === 0 ? "text-green-400" : "text-orange-400")}>
+    {s.tahsilatKurus === 0 ? "TAHSILAT YOK" : typeof s.tahsilatKurus === "number" && Number.isFinite(s.tahsilatKurus) && s.tahsilatKurus > 0 ? (s.tahsilatKurus / 100).toLocaleString("tr-TR", {style:"currency",currency:"TRY"}) : "PANELDEN KONTROL EDIN"}
+  </p>
+</div>
+{s.not && <div className="mt-3 bg-yellow-950 text-yellow-200 rounded-xl p-3"><b>SIPARIS NOTU:</b> {s.not}</div>}{s.teslimHatasi && !s.teslimTalebi && <p className="text-red-400 mt-3">{s.teslimHatasi}</p>}<div className="grid grid-cols-2 gap-3 mt-5">
+              {!s.test && (s.kaynak === "Trendyol" ? /^\d{11}$/.test(s.siparisNo) : /^\+?\d{10,15}$/.test(s.aramaNumarasi)) ? (
                 <a
-                  href={s.kaynak === "Telefon" ? "tel:" + s.aramaNumarasi : "tel:02123653403," + s.siparisNo}
+                  href={s.kaynak === "Trendyol" ? "tel:02123653403," + s.siparisNo : "tel:" + s.aramaNumarasi}
                   className="bg-blue-600 rounded-xl py-4 text-center font-bold text-lg"
                 >
                   ARA
