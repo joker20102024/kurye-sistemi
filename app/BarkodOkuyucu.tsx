@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
@@ -47,7 +47,7 @@ export default function BarkodOkuyucu() {
     } else if (/^TEL:\d+$/.test(kod)) {
       ref = doc(db, "telefon_siparisler", "TEL-" + kod.slice(4));
 
-    } else if (/^YS:[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/i.test(kod)) {
+    } else if (/^YS:\d+$/.test(kod)) { const eslesme = await getDoc(doc(db, "kurye_barkodlar", kod)); if (!eslesme.exists()) throw new Error("Yemeksepeti paketi henuz aktarilmamis."); const belgeId = String(eslesme.data().belgeId || ""); if (!/^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/.test(belgeId)) throw new Error("Gecersiz paket eslesmesi."); kod = "YS:" + belgeId; ref = doc(db, "yemeksepeti_siparisler", belgeId); } else if (/^YS:[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/i.test(kod)) {
       kod = "YS:" + kod.slice(3).toLowerCase();
       ref = doc(db, "yemeksepeti_siparisler", kod.slice(3));
 
