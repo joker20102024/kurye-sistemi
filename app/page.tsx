@@ -334,7 +334,7 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="max-w-lg mx-auto p-4 space-y-4"><BarkodOkuyucu />
+      <section className="max-w-lg mx-auto p-3 space-y-2"><BarkodOkuyucu />
 
         <div className="flex items-center justify-between">
           <span className="text-zinc-400">Uzerimdeki paketler</span>
@@ -355,30 +355,7 @@ export default function Home() {
           </div>
         )}
 
-        {siparisler.map((s) => (
-          <div
-            key={s.kaynak + "-" + s.id}
-            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"
-          >
-            <div className="flex justify-between items-center">
-              <span className="text-orange-500 text-3xl font-black">
-                #{s.siparisKodu || "-"}
-              </span>
-
-              <span className="text-zinc-400 text-xs">
-                {s.test ? "TEST" : s.kaynak.toLocaleUpperCase("tr-TR")}
-              </span>
-            </div>
-
-            <h2 className="text-lg font-bold mt-3">
-              {s.musteri || "Musteri"}
-            </h2>
-
-            <p className="text-zinc-500 text-sm mt-1">
-              {s.siparisNo}
-            </p>
-
-            {<div className="mt-4 bg-zinc-800 rounded-xl p-4"><p className="text-orange-500 font-bold mb-2">TESLIMAT ADRESI</p><p className="text-white text-base whitespace-pre-wrap break-words">{s.adres || "Adres bulunamadi"}</p></div>}<div className="mt-4 bg-zinc-800 rounded-xl p-4">
+        {siparisler.map((s) => (<details key={s.kaynak + "-" + s.id} className="group bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden"><summary className="flex items-center gap-3 p-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className={"w-1 self-stretch rounded-full " + (s.kaynak === "Trendyol" ? "bg-orange-500" : s.kaynak === "Yemeksepeti" ? "bg-pink-500" : "bg-blue-500")}></span><div className="flex-1 min-w-0"><p className="text-xs text-zinc-400">{s.test ? "TEST" : s.kaynak} · #{s.siparisKodu || "-"}</p><h2 className="font-bold truncate">{s.musteri || "Musteri"}</h2></div><div className="text-right shrink-0"><p className="font-bold text-orange-400">{typeof s.toplamKurus === "number" && Number.isFinite(s.toplamKurus) ? (s.toplamKurus / 100).toLocaleString("tr-TR",{style:"currency",currency:"TRY"}) : "-"}</p><p className="text-xs text-zinc-400">{s.teslimTalebi ? "ISLENIYOR..." : s.teslimHatasi ? "TESLIMAT HATASI" : s.tahsilatKurus === 0 ? "Online / Odendi" : "Tahsilat"}</p></div><span className="text-zinc-400 group-open:rotate-180 transition-transform">&#9662;</span></summary><div className="px-3 pb-3 border-t border-zinc-800"><p className="text-xs text-zinc-500 mt-3">{s.siparisNo}</p>{<div className="mt-4 bg-zinc-800 rounded-xl p-4"><p className="text-orange-500 font-bold mb-2">TESLIMAT ADRESI</p><p className="text-white text-base whitespace-pre-wrap break-words">{s.adres || "Adres bulunamadi"}</p></div>}<div className="mt-4 bg-zinc-800 rounded-xl p-4">
   <p className="text-orange-500 font-bold mb-2">ODEME BILGISI</p>
   <p className="text-zinc-300">{s.odeme === "online" ? "Online Odendi" : s.odeme === "cash" ? "Kapida Nakit" : s.odeme === "card" ? "Kapida POS" : s.odeme || "Kontrol Edin"}</p>
   <p className="text-sm text-zinc-400 mt-3">TAHSIL EDILECEK TUTAR</p>
@@ -411,8 +388,7 @@ export default function Home() {
                 {s.teslimTalebi ? "ISLENIYOR..." : islem === s.id ? "Bekleyin..." : "TESLIM ET"}
               </button>
             </div>
-          </div>
-        ))}
+          </div></details>))}
       </section>
     </main>
   );
