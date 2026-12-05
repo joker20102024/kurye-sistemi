@@ -12,6 +12,22 @@ export default function BarkodOkuyucu() {
   const [basarili, setBasarili] = useState(false);
   const [bekliyor, setBekliyor] = useState(false);
 
+  const [kameralar, setKameralar] = useState<MediaDeviceInfo[]>([]);
+  const [kameraId, setKameraId] = useState("");
+
+  useEffect(() => {
+    try {
+      setKameraId(localStorage.getItem("haktan-kamera") || "");
+    } catch {}
+  }, []);
+
+  async function kameralariListele() {
+    try {
+      const cihazlar = await navigator.mediaDevices.enumerateDevices();
+      setKameralar(cihazlar.filter(d => d.kind === "videoinput"));
+    } catch {}
+  }
+
   async function paketAl(kod: string) {
     const user = auth.currentUser;
     if (!user) throw new Error("Giris yapmalisiniz.");
@@ -85,9 +101,7 @@ export default function BarkodOkuyucu() {
     reader.decodeFromConstraints(
       {
         audio: false,
-        video: {
-          facingMode: { ideal: "environment" }
-        }
+        video: kameraId ? { deviceId: { exact: kameraId } } : { facingMode: { ideal: "environment" } }
       },
       video.current,
       (result, error, controls) => {
@@ -116,7 +130,7 @@ export default function BarkodOkuyucu() {
       }
     ).then(controls => {
       if (kapandi || okundu) controls.stop();
-      else durdur = () => controls.stop();
+      else { durdur = () => controls.stop(); void kameralariListele(); }
     }).catch(() => {
       if (!kapandi && !okundu) {
         setAcik(false);
@@ -129,10 +143,36 @@ export default function BarkodOkuyucu() {
       kapandi = true;
       durdur?.();
     };
-  }, [acik]);
+  }, [acik, kameraId]);
 
   return (
     <div className="space-y-3">
+      <div className="bg-zinc-900 rounded-xl p-3 space-y-2">
+        <label className="block text-sm font-bold text-zinc-300">
+          KAMERA SEC
+        </label>
+        <select
+          value={kameraId}
+          disabled={bekliyor}
+          onChange={e => {
+            const id = e.target.value;
+            setKameraId(id);
+            try { localStorage.setItem("haktan-kamera", id); } catch {}
+          }}
+          className="w-full bg-zinc-800 text-white rounded-xl p-3 border border-zinc-700"
+        >
+          <option value="">Otomatik arka kamera</option>
+          {kameralar.map((k, i) => (
+            <option key={k.deviceId} value={k.deviceId}>
+              {k.label || "Kamera " + (i + 1)}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-zinc-400">
+          Kameralari listelemek icin once barkod okuyucuyu acin.
+        </p>
+      </div>
+
       <button
         disabled={bekliyor}
         onClick={() => {
