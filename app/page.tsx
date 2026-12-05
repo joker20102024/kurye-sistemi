@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  GoogleAuthProvider,
-  signInWithPopup,
+  signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
   User
@@ -47,6 +46,8 @@ export default function Home() {
   const [hata, setHata] = useState("");
   const [islem, setIslem] = useState("");
   const [giris, setGiris] = useState(false);
+  const [kullaniciAdi, setKullaniciAdi] = useState("");
+  const [sifre, setSifre] = useState("");
 
   useEffect(() => {
     let version = 0;
@@ -152,14 +153,37 @@ export default function Home() {
 
   }, [user, yetkili]);
 
-  async function googleGiris() {
+  async function kullaniciGiris() {
+    const username = kullaniciAdi.trim().toLowerCase();
+
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      setHata("Gecerli kullanici adi girin.");
+      return;
+    }
+
+    if (!sifre) {
+      setHata("Sifre girin.");
+      return;
+    }
+
     setGiris(true);
     setHata("");
 
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    } catch {
-      setHata("Google girisi basarisiz.");
+      await signInWithEmailAndPassword(
+        auth,
+        username + "@haktan.invalid",
+        sifre
+      );
+      setSifre("");
+    } catch (e: any) {
+      setHata(
+        e?.code === "auth/invalid-credential" ||
+        e?.code === "auth/wrong-password" ||
+        e?.code === "auth/user-not-found"
+          ? "Kullanici adi veya sifre hatali."
+          : "Giris yapilamadi. Tekrar deneyin."
+      );
     } finally {
       setGiris(false);
     }
@@ -239,13 +263,35 @@ export default function Home() {
           )}
 
           {!user ? (
-            <button
-              onClick={googleGiris}
-              disabled={giris}
-              className="w-full bg-white text-black font-bold rounded-xl p-4 disabled:opacity-50"
-            >
-              {giris ? "Giris yapiliyor..." : "Google ile Giris Yap"}
-            </button>
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={kullaniciAdi}
+                onChange={e => setKullaniciAdi(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") kullaniciGiris(); }}
+                autoComplete="username"
+                placeholder="Kullanici adi"
+                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 text-white outline-none focus:border-orange-500"
+              />
+
+              <input
+                type="password"
+                value={sifre}
+                onChange={e => setSifre(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") kullaniciGiris(); }}
+                autoComplete="current-password"
+                placeholder="Sifre"
+                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 text-white outline-none focus:border-orange-500"
+              />
+
+              <button
+                onClick={kullaniciGiris}
+                disabled={giris}
+                className="w-full bg-orange-600 text-white font-bold rounded-xl p-4 disabled:opacity-50"
+              >
+                {giris ? "Giris yapiliyor..." : "GIRIS YAP"}
+              </button>
+            </div>
           ) : (
             <>
               <p className="text-red-400 mb-5">
